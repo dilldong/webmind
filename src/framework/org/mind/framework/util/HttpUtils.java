@@ -8,7 +8,6 @@ import org.bouncycastle.util.Strings;
 import org.mind.framework.exception.BaseException;
 import org.mind.framework.web.server.WebServerConfig;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestMethod;
 
 import java.io.IOException;
@@ -180,9 +179,10 @@ public class HttpUtils {
      */
     public static String getPostString(HttpServletRequest request, boolean... forAttr) {
         if (ArrayUtils.isEmpty(forAttr) || forAttr[0]) {
-            String json = (String) request.getAttribute(BODY_PARAMS);
-            if (StringUtils.isNotEmpty(json))
-                return json;
+            Object value = request.getAttribute(BODY_PARAMS);
+            // 安全提取为 string
+            if (value instanceof String body)
+                return body;
         }
 
         byte[] data = null;
@@ -197,18 +197,13 @@ public class HttpUtils {
          * InputStream does not implement the reset method (which can reset the position of the first read).
          */
         if (Objects.nonNull(data)) {
-            String body = Strings.fromUTF8ByteArray(data);
-            String contentType = request.getContentType();
-
-            // delete content blank
-            if (StringUtils.isNotEmpty(contentType) && contentType.contains(MediaType.APPLICATION_JSON_VALUE))
-                body = JsonUtils.deletionBlank(body);
-
+            String body = StringUtils.defaultIfEmpty(Strings.fromUTF8ByteArray(data), StringUtils.EMPTY);
             request.setAttribute(BODY_PARAMS, body);
             return body;
         }
 
-        return null;
+        request.setAttribute(BODY_PARAMS, StringUtils.EMPTY);
+        return StringUtils.EMPTY;
     }
 
     /**
