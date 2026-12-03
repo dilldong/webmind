@@ -11,6 +11,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.message.ParameterizedMessage;
 import org.apache.logging.log4j.spi.ExtendedLogger;
 import org.mind.framework.ContextSupport;
+import org.mind.framework.exception.RequestBodyTooLargeException;
 import org.mind.framework.exception.ThrowProvider;
 import org.mind.framework.http.Response;
 import org.mind.framework.util.DateUtils;
@@ -220,6 +221,9 @@ public class DispatcherHandlerRequest implements HandlerRequest, HandlerResult {
             execute(requestUri, execution, processedRequest, response, currentInterceptors);
         } catch (Throwable ex) {
             Throwable root = ThrowProvider.unwrapCause(ex);
+            if (root instanceof RequestBodyTooLargeException tooLarge)
+                throw tooLarge;
+
             boolean result =
                     Objects.nonNull(getGloablException())
                             && getGloablException().handleFailure(processedRequest, response, root);

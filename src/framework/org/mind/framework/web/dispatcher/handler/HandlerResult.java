@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
 import org.mind.framework.exception.BaseException;
+import org.mind.framework.exception.RequestBodyTooLargeException;
 import org.mind.framework.service.threads.ThreadContextPropagator;
 import org.mind.framework.util.HttpUtils;
 import org.mind.framework.util.JsonUtils;
@@ -13,6 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -59,13 +61,7 @@ public interface HandlerResult {
 
         String contentType = request.getContentType();
         if (StringUtils.isNotEmpty(contentType) && contentType.startsWith(MediaType.APPLICATION_JSON_VALUE)) {
-            String json = HttpUtils.getJson(request);
-            if (StringUtils.isNotEmpty(json)) {
-                if (json.contains(JSON_RPC_TAG)) {
-                    jsonObject.addProperty(JSON_METHOD, JsonUtils.getAttribute(JSON_RPC_METHOD, json));
-                }
-                jsonObject.addProperty(REQUEST_RAW_CONTENT, json);
-            }
+            addJsonDiagnostics(request, jsonObject);
         } else {
             Enumeration<String> enumeration = request.getParameterNames();
             if (Objects.nonNull(enumeration)) {
@@ -84,5 +80,20 @@ public interface HandlerResult {
         jsonObject.addProperty(REQUEST_IN_LOG, ThreadContextPropagator.capture().getOrDefault(REQUEST_IN_LOG, StringUtils.EMPTY));
 
         request.setAttribute(BaseException.EXCEPTION_REQUEST, jsonObject);
+    }
+
+    private static void addJsonDiagnostics(HttpServletRequest request, JsonObject diagnostics) {
+        try {
+            String json = HttpUtils.getJson(request);
+            if (StringUtils.isEmpty(json))
+                return;
+
+            if (json.contains(JSON_RPC_TAG))
+                diagnostics.addProperty(JSON_METHOD, JsonUtils.getAttribute(JSON_RPC_METHOD, json));
+
+            diagnostics.addProperty(REQUEST_RAW_CONTENT, json);
+        } catch (RequestBodyTooLargeException | UncheckedIOException | IllegalArgumentException | IllegalStateException ignored) {
+            // Keep the original application failure when the body is unavailable.
+        }
     }
 }

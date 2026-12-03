@@ -1,20 +1,22 @@
 package org.mind.framework.util;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParseException;
 import jakarta.servlet.http.HttpServletRequest;
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.bouncycastle.util.Strings;
 import org.mind.framework.exception.BaseException;
-import org.mind.framework.web.server.WebServerConfig;
+import org.mind.framework.exception.RequestBodyTooLargeException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RequestMethod;
 
 import java.io.IOException;
-import java.net.URLDecoder;
+import java.io.UncheckedIOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Objects;
+import java.util.HexFormat;
+import java.util.regex.Pattern;
 
 /**
  * The common tools for HttpServletRequest
@@ -22,12 +24,8 @@ import java.util.Objects;
  * @author marcus
  */
 public class HttpUtils {
-    /**
-     * Web 服务器反向代理中用于存放客户端原始 IP 地址的 Http header 名字,
-     * 若新增其他的需要增加或者修改其中的值.
-     */
-    private static final String[] PROXY_REMOTE_IP_ADDRESS = {"X-Forwarded-For", "X-Real-IP"};
-    private static final String BODY_PARAMS = "post_body_input_stream";
+    private static final Pattern SESSION_ID_PARAMETER = Pattern.compile(";jsessionid=[^/;]*");
+    private static final String URI_RESERVED_CHARACTERS = ";/?:@&=+$,#";
     private static final String REQUEST_URI = "web_request_uri";
     private static final String REQUEST_URL = "web_request_url";
     private static final String SERVER_URL = "web_request_server";
@@ -41,21 +39,16 @@ public class HttpUtils {
         request.removeAttribute(REQUEST_URL);
         request.removeAttribute(SERVER_URL);
         request.removeAttribute(REQUEST_IP);
-        request.removeAttribute(BODY_PARAMS);
         request.removeAttribute(BaseException.EXCEPTION_REQUEST);
         request.removeAttribute(BaseException.SYS_EXCEPTION);
+        RequestBody.clear(request);
     }
 
     /**
-     * Identify and return the path component (from the request URI) that
-     * we will use to select an Action to dispatch with.  If no such
-     * path can be identified, create an error response and return
-     * <code>null</code>.
-     *
-     * @param request The servlet request we are processing
+     * Returns the request path used to select an action
      */
     public static String getURI(HttpServletRequest request, boolean... forAttr) {
-        if (ArrayUtils.isEmpty(forAttr) || forAttr[0]) {
+        if (useCachedAttributes(forAttr)) {
             String uri = (String) request.getAttribute(REQUEST_URI);
             if (StringUtils.isNotEmpty(uri))
                 return uri;
@@ -64,40 +57,33 @@ public class HttpUtils {
         String uri = request.getRequestURI();
         String contextPath = request.getContextPath();
 
-        uri = !contextPath.isEmpty() ? uri.substring(contextPath.length()) : uri;
+        if (uri.startsWith(contextPath))
+            uri = uri.substring(contextPath.length());
 
-        // check is root path
-        if (uri.length() > 1)
-            uri = uri.endsWith(org.mind.framework.util.IOUtils.DIR_SEPARATOR) ? uri.substring(0, uri.length() - 1) : uri;
+        if (uri.contains(";jsessionid="))
+            uri = SESSION_ID_PARAMETER.matcher(uri).replaceAll(StringUtils.EMPTY);
 
-        // uri has sessionid
-        int hasJsession = uri.indexOf(";jsessionid");
-        if (hasJsession > -1)
-            uri = uri.substring(0, hasJsession);
+        if (uri.length() > 1 && uri.endsWith(IOUtils.DIR_SEPARATOR))
+            uri = uri.substring(0, uri.length() - 1);
 
         request.setAttribute(REQUEST_URI, uri);
         return uri;
     }
 
     public static String getURL(HttpServletRequest request, boolean... forAttr) {
-        if (ArrayUtils.isEmpty(forAttr) || forAttr[0]) {
+        if (useCachedAttributes(forAttr)) {
             String url = (String) request.getAttribute(REQUEST_URL);
             if (StringUtils.isNotEmpty(url))
                 return url;
         }
 
-        StringBuilder urlBuilder = new StringBuilder(getServerName(request, forAttr));
-        String contextPath = WebServerConfig.INSTANCE.getContextPath();
-        if (StringUtils.isNotEmpty(contextPath))
-            urlBuilder.append(contextPath);
-
-        String url = urlBuilder.append(getURI(request)).toString();
+        String url = getServerName(request, forAttr) + request.getContextPath() + getURI(request, forAttr);
         request.setAttribute(REQUEST_URL, url);
         return url;
     }
 
     public static String getServerName(HttpServletRequest request, boolean... forAttr) {
-        if (ArrayUtils.isEmpty(forAttr) || forAttr[0]) {
+        if (useCachedAttributes(forAttr)) {
             String url = (String) request.getAttribute(SERVER_URL);
             if (StringUtils.isNotEmpty(url))
                 return url;
@@ -112,48 +98,31 @@ public class HttpUtils {
                         .append("://")
                         .append(request.getServerName());
 
-        if ("http".equals(scheme) && port != 80 || "https".equals(scheme) && port != 443)
-            urlBuilder.append(':').append(request.getServerPort());
+        if (("http".equals(scheme) && port != 80) || ("https".equals(scheme) && port != 443))
+            urlBuilder.append(':').append(port);
 
-        request.setAttribute(SERVER_URL, urlBuilder.toString());
-        return urlBuilder.toString();
+        String url = urlBuilder.toString();
+        request.setAttribute(SERVER_URL, url);
+        return url;
     }
 
+    /**
+     * Returns the client address resolved by the servlet container.
+     */
     public static String getRequestIP(HttpServletRequest request, boolean... forAttr) {
-        if (ArrayUtils.isEmpty(forAttr) || forAttr[0]) {
+        if (useCachedAttributes(forAttr)) {
             String ip = (String) request.getAttribute(REQUEST_IP);
             if (StringUtils.isNotEmpty(ip))
                 return ip;
         }
 
-        String ip = request.getHeader(PROXY_REMOTE_IP_ADDRESS[0]);
-        if (StringUtils.isNotEmpty(ip)) {
-            ip = getRemoteIpFromForward(ip);
-            request.setAttribute(REQUEST_IP, ip);
-            return ip;
-        }
-
-        ip = request.getHeader(PROXY_REMOTE_IP_ADDRESS[1]);
-        if (StringUtils.isEmpty(ip))
-            ip = request.getRemoteAddr();
-
+        String ip = request.getRemoteAddr();
         request.setAttribute(REQUEST_IP, ip);
         return ip;
     }
 
-    /**
-     * 从 HTTP Header 中截取客户端连接 IP 地址。如果经过多次反向代理，
-     * 在请求头中获得的是以“,&lt;SP&gt;”分隔 IP 地址链，第一段为客户端 IP 地址。
-     *
-     * @return 客户端源 IP 地址
-     */
-    private static String getRemoteIpFromForward(String xforwardIp) {
-        //从 HTTP 请求头中获取转发过来的 IP 地址链
-        int commaOffset = xforwardIp.indexOf(',');
-        if (commaOffset < 0)
-            return xforwardIp;
-
-        return xforwardIp.substring(0, commaOffset);
+    private static boolean useCachedAttributes(boolean[] forAttr) {
+        return ArrayUtils.isEmpty(forAttr) || forAttr[0];
     }
 
     public static String getAcceptLanguage(HttpServletRequest request){
@@ -165,64 +134,42 @@ public class HttpUtils {
     }
 
     public static String getJson(HttpServletRequest request) {
-        String json = getPostString(request, true);
-        if (JsonUtils.isJson(json))
-            return json;
+        String body = getPostString(request);
+        return parseJsonBody(body) == null ? null : body;
+    }
 
-        return null;
+    private static JsonElement parseJsonBody(String body) {
+        try {
+            JsonElement json = JsonUtils.fromJson(body, JsonElement.class);
+            return json != null && (json.isJsonObject() || json.isJsonArray()) ? json : null;
+        } catch (JsonParseException ignored) {
+            return null;
+        }
     }
 
     /**
-     * Get the content of the post request
+     * Returns the request body as UTF-8 text, or an empty string for an empty body.
+     * A false cache flag decodes the buffered bytes again.
      *
-     * @return
+     * @throws UncheckedIOException if the body cannot be read
+     * @throws RequestBodyTooLargeException if the body exceeds the configured limit
      */
     public static String getPostString(HttpServletRequest request, boolean... forAttr) {
-        if (ArrayUtils.isEmpty(forAttr) || forAttr[0]) {
-            Object value = request.getAttribute(BODY_PARAMS);
-            // 安全提取为 string
-            if (value instanceof String body)
-                return body;
-        }
-
-        byte[] data = null;
         try {
-            data = getPostBytes(request);
-        } catch (IOException ignored) {
+            return RequestBody.forRequest(request).readText(request, useCachedAttributes(forAttr));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-
-        /*
-         * Servlet Specification:
-         * After an InputStream object is read, it cannot be read again, and always returns -1,
-         * InputStream does not implement the reset method (which can reset the position of the first read).
-         */
-        if (Objects.nonNull(data)) {
-            String body = StringUtils.defaultIfEmpty(Strings.fromUTF8ByteArray(data), StringUtils.EMPTY);
-            request.setAttribute(BODY_PARAMS, body);
-            return body;
-        }
-
-        request.setAttribute(BODY_PARAMS, StringUtils.EMPTY);
-        return StringUtils.EMPTY;
     }
 
     /**
-     * Get the byte[] content of the post request
+     * Returns a copy of the request body bytes, or null for an empty body.
      *
-     * @return
-     * @throws IOException
+     * @throws IOException if the body cannot be read
+     * @throws RequestBodyTooLargeException if the body exceeds the configured limit
      */
     public static byte[] getPostBytes(HttpServletRequest request) throws IOException {
-        int contentLength = request.getContentLength();
-        if (contentLength <= 0)
-            return null;
-
-        byte[] buffer = new byte[contentLength];
-        int actualLen = IOUtils.read(request.getInputStream(), buffer, 0, contentLength);
-        if (actualLen != contentLength)
-            return null;
-
-        return buffer;
+        return RequestBody.forRequest(request).copyBytes(request);
     }
 
     /**
@@ -254,11 +201,56 @@ public class HttpUtils {
                 new String[]{"#", "?"});
     }
 
+    /** Decodes percent escapes in a complete URI with the same reserved characters as JavaScript decodeURI. */
     public static String decodeURI(String value) {
-        if (StringUtils.isEmpty(value))
+        if (value == null || value.indexOf('%') < 0)
             return value;
 
-        return URLDecoder.decode(value, StandardCharsets.UTF_8);
+        StringBuilder decoded = new StringBuilder(value.length());
+        int start = 0;
+        int escape = value.indexOf('%');
+
+        while (escape >= 0) {
+            decoded.append(value, start, escape);
+            start = appendUriEscape(value, escape, decoded);
+            escape = value.indexOf('%', start);
+        }
+
+        return decoded.append(value, start, value.length()).toString();
+    }
+
+    private static int appendUriEscape(String value, int offset, StringBuilder decoded) {
+        int firstByte = escapedByte(value, offset);
+        int next = offset + 3;
+
+        if (URI_RESERVED_CHARACTERS.indexOf(firstByte) >= 0) {
+            decoded.append(value, offset, next);
+            return next;
+        }
+
+        if (firstByte < 0x80) {
+            decoded.append((char) firstByte);
+            return next;
+        }
+
+        int byteCount = firstByte < 0xe0 ? 2 : firstByte < 0xf0 ? 3 : 4;
+        byte[] utf8 = new byte[byteCount];
+        utf8[0] = (byte) firstByte;
+
+        for (int i = 1; i < utf8.length; i++) {
+            utf8[i] = (byte) escapedByte(value, next);
+            next += 3;
+        }
+
+        decoded.append(Strings.fromUTF8ByteArray(utf8));
+        return next;
+    }
+
+    private static int escapedByte(String value, int offset) {
+        if (offset > value.length() - 3 || value.charAt(offset) != '%')
+            throw new IllegalArgumentException("Incomplete URI escape at index " + offset);
+
+        return HexFormat.fromHexDigits(value, offset + 1, offset + 3);
     }
 
     /**
@@ -289,5 +281,11 @@ public class HttpUtils {
         return RequestMethod.DELETE.name().equalsIgnoreCase(request.getMethod());
     }
 
+    /**
+     * Whether the request is PATCH method?
+     */
+    public static boolean isPatchMethod(HttpServletRequest request) {
+        return RequestMethod.PATCH.name().equalsIgnoreCase(request.getMethod());
+    }
 
 }

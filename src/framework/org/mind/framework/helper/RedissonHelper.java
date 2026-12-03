@@ -7,12 +7,14 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.mind.framework.ContextSupport;
 import org.mind.framework.exception.ThrowProvider;
 import org.mind.framework.service.threads.ExecutorFactory;
 import org.mind.framework.util.ClassUtils;
 import org.mind.framework.util.DateUtils;
 import org.mind.framework.util.JarFileUtils;
 import org.mind.framework.util.JsonUtils;
+import org.mind.framework.web.Destroyable;
 import org.redisson.Redisson;
 import org.redisson.RedissonShutdownException;
 import org.redisson.ScanResult;
@@ -36,6 +38,7 @@ import org.redisson.codec.JsonJacksonCodec;
 import org.redisson.command.CommandAsyncExecutor;
 import org.redisson.config.Config;
 import org.redisson.misc.CompletableFutureWrapper;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -63,7 +66,8 @@ import static org.mind.framework.web.server.WebServerConfig.JAR_IN_CLASSES;
  * @date 2022/11/24
  */
 @Slf4j
-public class RedissonHelper {
+public class RedissonHelper implements Destroyable {
+    private static final String REDISSON_BEAN_NAME = "redissonClient";
     private static final String DEFAULT_REDISSON = "redisson.yml";
     private static final String JAR_REDISSON = String.format("%s/%s", JAR_IN_CLASSES, DEFAULT_REDISSON);
     public static final String LOCK_PREFIX = "LK:";
@@ -75,7 +79,7 @@ public class RedissonHelper {
     public static final String EMPTY_LIST_MARKER = "EMPTY_LIST";
     public static final String EMPTY_MAP_MARKER = "EMPTY_MAP";
     public static final String EMPTY_SET_MARKER = "EMPTY_SET";
-    public final RedissonClient redissonClient;
+    public RedissonClient redissonClient;
     private List<RedissonShutdownListener> shutdownEvents;
 
     private static class Helper {
@@ -84,45 +88,14 @@ public class RedissonHelper {
 
     private RedissonHelper() {
         log.info("Loading redisson config for: {}", DEFAULT_REDISSON);
-        Config config = null;
         try {
-            InputStream in;
-            URL url = ClassUtils.getResource(this.getClass(), DEFAULT_REDISSON);
-
-            if (Objects.isNull(url))
-                in = JarFileUtils.getJarEntryStream(JAR_REDISSON);
-            else
-                in = ClassUtils.getResourceAsStream(this.getClass(), DEFAULT_REDISSON);
-
-            // read config from file
-            config = Config.fromYAML(in);
-
-            // 当使用 JsonJacksonCodec 时，需要注册 JavaTimeModule
-            if(config.getCodec() instanceof JsonJacksonCodec codec){
-                ObjectMapper mapper = codec.getObjectMapper();
-                mapper.registerModules(new JavaTimeModule());
-                mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);// 使用 ISO-8601 字符串更易读
-                mapper.setVisibility(PropertyAccessor.IS_GETTER, JsonAutoDetect.Visibility.NONE);// 关闭 Codec 对 isXxx() 的自动识别
-            }
-        } catch (IOException e) {
-            ThrowProvider.doThrow(e);
+            // Load by spring
+            this.redissonClient = ContextSupport.getBean(REDISSON_BEAN_NAME, RedissonClient.class);
+        } catch (NoSuchBeanDefinitionException ignored) {
+            this.redissonClient = this.loadDefaultRedisson();
         }
 
-        redissonClient = Redisson.create(config);
-
-        Runtime.getRuntime().addShutdownHook(ExecutorFactory.newDaemonThread("Redisson-Gracefully", () -> {
-            if (!redissonClient.isShutdown()) {
-                log.info("Redisson-Gracefully is shutdown ....");
-                if (Objects.nonNull(shutdownEvents) && !shutdownEvents.isEmpty())
-                    shutdownEvents.forEach(event -> event.accept(redissonClient));
-
-                try {
-                    redissonClient.shutdown(10L, 15L, TimeUnit.SECONDS);// timeout should >= quietPeriod
-                } catch (RedissonShutdownException e) {
-                    log.error("Redisson shutdown exception: {}", e.getMessage());
-                }
-            }
-        }));
+        Runtime.getRuntime().addShutdownHook(ExecutorFactory.newDaemonThread("Redisson-Gracefully", this::destroy));
     }
 
     public static RedissonHelper getInstance() {
@@ -1039,6 +1012,21 @@ public class RedissonHelper {
         return getClient().getBucket(name);
     }
 
+    @Override
+    public void destroy() {
+        if (redissonClient != null && !redissonClient.isShutdown()) {
+            log.info("Redisson-Gracefully is shutdown ....");
+            if (Objects.nonNull(shutdownEvents) && !shutdownEvents.isEmpty())
+                shutdownEvents.forEach(event -> event.accept(redissonClient));
+
+            try {
+                redissonClient.shutdown(10L, 15L, TimeUnit.SECONDS);// timeout should >= quietPeriod
+            } catch (RedissonShutdownException e) {
+                log.error("Redisson shutdown exception: {}", e.getMessage());
+            }
+        }
+    }
+
     private long getId4Day(ZoneId zone) {
         String currentDate =
                 DateUtils.format(
@@ -1073,5 +1061,34 @@ public class RedissonHelper {
             setAsync(RESET_ID4DAY, currentDate, duration.getSeconds(), TimeUnit.SECONDS);
         } catch (Exception ignored) {
         }
+    }
+
+    // Manual loading
+    private RedissonClient loadDefaultRedisson() {
+        Config config = null;
+        try {
+            InputStream in;
+            URL url = ClassUtils.getResource(this.getClass(), DEFAULT_REDISSON);
+
+            if (Objects.isNull(url))
+                in = JarFileUtils.getJarEntryStream(JAR_REDISSON);
+            else
+                in = ClassUtils.getResourceAsStream(this.getClass(), DEFAULT_REDISSON);
+
+            // read config from file
+            config = Config.fromYAML(in);
+
+            // 当使用 JsonJacksonCodec 时，需要注册 JavaTimeModule
+            if(config.getCodec() instanceof JsonJacksonCodec codec){
+                ObjectMapper mapper = codec.getObjectMapper();
+                mapper.registerModules(new JavaTimeModule());
+                mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);// 使用 ISO-8601 字符串更易读
+                mapper.setVisibility(PropertyAccessor.IS_GETTER, JsonAutoDetect.Visibility.NONE);// 关闭 Codec 对 isXxx() 的自动识别
+            }
+        } catch (IOException e) {
+            ThrowProvider.doThrow(e);
+        }
+
+        return Redisson.create(config);
     }
 }
