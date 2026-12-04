@@ -74,7 +74,7 @@ public class WebServerConfig {
 
     private int sessionTimeout = 30;
 
-    private int keepAliveTimeout = 15_000;
+    private int keepAliveTimeout = 15000;
 
     private String staticSuffix = "css|js|jpg|png|gif|jpeg|webp|ico|svg|html|htm|rtf|ttf|tof|woff|woff2|csv|xls|xlsx|doc|docx|ppt|pptx|pdf|rar|zip|txt|xml|mov|mp3|aac|avi|mpeg|swf";
 
@@ -82,7 +82,13 @@ public class WebServerConfig {
 
     private int compressionMinSize = 2048;
 
+    // 2MB
     private int maxPostSize = 2097152;
+
+    // 2MB
+    private int maxRequestBodySize = 2097152;
+
+    private String trustedProxies = StringUtils.EMPTY;
 
     private int maxParameterCount = 1000;
 
@@ -164,6 +170,11 @@ public class WebServerConfig {
             this.templateEngine = properties.getProperty("server.templateEngine", templateEngine);
 
             this.maxPostSize = Integer.parseInt(properties.getProperty("server.maxPostSize", String.valueOf(maxPostSize)));
+            this.maxRequestBodySize = Integer.parseInt(properties.getProperty("server.maxRequestBodySize", String.valueOf(maxRequestBodySize)));
+            if (maxRequestBodySize < 0)
+                throw new IllegalArgumentException("server.maxRequestBodySize must be a non-negative byte count");
+
+            this.trustedProxies = properties.getProperty("server.trustedProxies", trustedProxies).trim();
             this.maxParameterCount = Integer.parseInt(properties.getProperty("server.maxParameterCount", String.valueOf(maxParameterCount)));
 
             // OkHttpClient
@@ -183,8 +194,8 @@ public class WebServerConfig {
         }
     }
 
-    public InetAddress getBindAddress(){
-        if(StringUtils.isEmpty(this.bindAddress))
+    public InetAddress getBindAddress() {
+        if (StringUtils.isEmpty(this.bindAddress))
             return null;
 
         try {

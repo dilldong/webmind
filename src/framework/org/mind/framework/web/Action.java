@@ -6,6 +6,7 @@ import com.google.gson.reflect.TypeToken;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.math.NumberUtils;
 import org.mind.framework.util.HttpUtils;
 import org.mind.framework.util.JsonUtils;
 import org.springframework.util.MultiValueMap;
@@ -17,6 +18,11 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.io.UnsupportedEncodingException;
+import java.lang.reflect.Type;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Enumeration;
 import java.util.Objects;
 
@@ -56,7 +62,7 @@ public final class Action {
         return request;
     }
 
-    public String encodeURIComponent(String value) {
+    public String encodeURIComponent(String value) throws UnsupportedEncodingException {
         return HttpUtils.encodeURIComponent(value);
     }
 
@@ -144,6 +150,13 @@ public final class Action {
     }
 
     /**
+     * Whether the request is PATCH method?
+     */
+    public boolean isPatchMethod() {
+        return HttpUtils.isPatchMethod(getRequest());
+    }
+
+    /**
      * Get the byte[] content of the post request
      */
     public byte[] getPostBytes() throws IOException {
@@ -154,7 +167,11 @@ public final class Action {
      * Get the content of the post request
      */
     public String getPostString() throws IOException {
-        return HttpUtils.getPostString(getRequest(), true);
+        try {
+            return HttpUtils.getPostString(getRequest());
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
     }
 
     public String getJson() {
@@ -162,25 +179,23 @@ public final class Action {
     }
 
     public <V> V getJson(Class<V> clazz) {
-        return getJson(TypeToken.get(clazz));
+        return getJson(TypeToken.get(clazz).getType());
     }
 
     public <V> V getJson(TypeToken<V> typeToken) {
-        String jsonString = getJson();
-        if (!JsonUtils.isJson(jsonString))
-            return null;
+        return getJson(typeToken.getType());
+    }
 
-        return JsonUtils.fromJson(jsonString, typeToken);
+    public <V> V getJson(Type typeOf) {
+        return JsonUtils.fromJson(getJson(), typeOf);
     }
 
     public JsonObject getJsonObject() {
-        return JsonUtils.fromJson(getJson(), new TypeToken<JsonObject>() {
-        });
+        return getJson(JsonObject.class);
     }
 
     public JsonArray getJsonArray() {
-        return JsonUtils.fromJson(getJson(), new TypeToken<JsonArray>() {
-        });
+        return getJson(JsonArray.class);
     }
 
     public String getString(String name) {
@@ -191,16 +206,42 @@ public final class Action {
         return StringUtils.defaultIfEmpty(getString(name), defaultValue);
     }
 
+    public BigDecimal getDecimal(String name){
+        return new BigDecimal(getString(name));
+    }
+
+    public BigDecimal getDecimal(String name, BigDecimal defaultValue){
+        String value = getString(name);
+
+        if(NumberUtils.isParsable(value))
+            return new BigDecimal(value);
+
+        return defaultValue;
+    }
+
+    public BigInteger getBigInteger(String name){
+        return new BigInteger(getString(name));
+    }
+
+    public BigInteger getBigInteger(String name, BigInteger defaultValue){
+        String value = getString(name);
+
+        if(NumberUtils.isParsable(value))
+            return new BigInteger(value);
+
+        return defaultValue;
+    }
+
     public long getLong(String name) {
         return Long.parseLong(getString(name));
     }
 
     public long getLong(String name, long defaultValue) {
         String value = getString(name);
-        if (StringUtils.isEmpty(value))
-            return defaultValue;
+        if (NumberUtils.isParsable(value))
+            return Long.parseLong(value);
 
-        return Long.parseLong(value);
+        return defaultValue;
     }
 
     public int getInt(String name) {
@@ -209,10 +250,10 @@ public final class Action {
 
     public int getInt(String name, int defaultValue) {
         String value = getString(name);
-        if (StringUtils.isEmpty(value))
-            return defaultValue;
+        if (NumberUtils.isParsable(value))
+            return Integer.parseInt(value);
 
-        return Integer.parseInt(value);
+        return defaultValue;
     }
 
     public boolean getBoolean(String name) {

@@ -3,6 +3,7 @@ package org.mind.framework.web.dispatcher;
 import org.apache.commons.lang3.StringUtils;
 import org.mind.framework.ContextSupport;
 import org.mind.framework.exception.BaseException;
+import org.mind.framework.exception.RequestBodyTooLargeException;
 import org.mind.framework.exception.ThrowProvider;
 import org.mind.framework.service.Service;
 import org.mind.framework.util.RandomCodeUtil;
@@ -20,6 +21,7 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 
 import javax.servlet.ServletContext;
 import javax.servlet.ServletException;
@@ -143,7 +145,7 @@ public class DispatcherServlet extends HttpServlet {
     }
 
     /**
-     * Process requests.
+     * Process requests
      *
      * @throws IOException
      * @throws ServletException
@@ -161,6 +163,11 @@ public class DispatcherServlet extends HttpServlet {
 
         } catch (Throwable ex) {
             Throwable tx = ThrowProvider.unwrapCause(ex);
+            if (tx instanceof RequestBodyTooLargeException && !response.isCommitted()) {
+                response.sendError(HttpStatus.PAYLOAD_TOO_LARGE.value(), HttpStatus.PAYLOAD_TOO_LARGE.getReasonPhrase());
+                return;
+            }
+
             request.setAttribute(BaseException.SYS_EXCEPTION, tx);
             HandlerResult.setRequestAttribute(request);
             ThrowProvider.doThrow(tx);

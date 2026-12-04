@@ -45,12 +45,11 @@ public final class AsyncContextHelper {
      * 安全地写响应并 complete。
      */
     public static void writeAndComplete(AsyncRequestContext context, Response<?> result) {
-        if (context.getResponse().isCommitted())
-            return;
-
         try {
-            context.getResponse().setStatus(result.getCode());
-            new TextRender(result.toJson()).render(context.getRequest(), context.getResponse());
+            if (!context.getResponse().isCommitted()) {
+                context.getResponse().setStatus(result.getCode());
+                new TextRender(result.toJson()).render(context.getRequest(), context.getResponse());
+            }
         } catch (Exception e) {
             LoggerFactory.getLogger(AsyncContextHelper.class)
                     .warn("Failed to write async response", e);

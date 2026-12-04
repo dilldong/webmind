@@ -7,6 +7,7 @@ import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleException;
 import org.apache.catalina.LifecycleListener;
 import org.apache.catalina.Manager;
+import org.apache.catalina.Pipeline;
 import org.apache.catalina.Valve;
 import org.apache.catalina.Wrapper;
 import org.apache.catalina.connector.Connector;
@@ -15,6 +16,7 @@ import org.apache.catalina.session.StandardManager;
 import org.apache.catalina.startup.ContextConfig;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.catalina.util.ServerInfo;
+import org.apache.catalina.valves.RemoteIpValve;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -24,17 +26,19 @@ import org.apache.coyote.http11.AbstractHttp11Protocol;
 import org.apache.coyote.http2.Http2Protocol;
 import org.apache.tomcat.util.descriptor.web.ErrorPage;
 import org.apache.tomcat.util.threads.ThreadPoolExecutor;
+import org.jetbrains.annotations.NotNull;
 import org.mind.framework.ContextSupport;
 import org.mind.framework.exception.ThrowProvider;
 import org.mind.framework.exception.WebServerException;
 import org.mind.framework.service.threads.ExecutorFactory;
 import org.mind.framework.util.ClassUtils;
 import org.mind.framework.util.IOUtils;
+import org.mind.framework.util.JsonUtils;
 import org.mind.framework.web.container.spring.AnnotationLoad4SpringContext;
 import org.mind.framework.web.container.spring.WebContextLoadListener;
 import org.mind.framework.web.container.spring.XmlLoad4SpringContext;
 import org.mind.framework.web.dispatcher.DispatcherServlet;
-import org.mind.framework.web.server.ServerContext;
+import org.mind.framework.web.server.AbstractServerContext;
 import org.mind.framework.web.server.WebServerConfig;
 import org.mind.framework.web.server.tomcat.monitor.MonitoringValve;
 import org.slf4j.Logger;
@@ -75,6 +79,7 @@ public class TomcatServer extends Tomcat {
 
         Host host = super.getHost();
         host.setAutoDeploy(false);
+        configureTrustedProxies(getEngine().getPipeline(), serverConfig.getTrustedProxies());
     }
 
     @Override
@@ -86,8 +91,7 @@ public class TomcatServer extends Tomcat {
 
         // by web.xml
         if (StringUtils.isNotEmpty(serverConfig.getWebXml())) {
-            if (log.isDebugEnabled())
-                log.debug("Load Web-Server config: [{}]", serverConfig.getWebXml());
+            log.debug("Load Web-Server config: [{}]", serverConfig.getWebXml());
 
             ctx.addLifecycleListener(super.getDefaultWebXmlListener());
             LifecycleListener config = this.getContextListener(host);
@@ -96,8 +100,7 @@ public class TomcatServer extends Tomcat {
             if (config instanceof ContextConfig)
                 ((ContextConfig) config).setDefaultWebXml(new File(serverConfig.getWebXml()).getAbsolutePath());
         } else {
-            if (log.isDebugEnabled())
-                log.debug("Creation default servlet: [{}]", DispatcherServlet.class.getName());
+            log.debug("Creation default servlet: [{}]", DispatcherServlet.class.getName());
 
             // Allow parsing multipartform-data in non-POST requests
             ctx.setAllowCasualMultipartParsing(true);
@@ -148,17 +151,7 @@ public class TomcatServer extends Tomcat {
     }
 
     protected Connector getNioConnector() {
-        Connector connector;
-        if ("nio2".equalsIgnoreCase(serverConfig.getNioMode()))
-            connector = new Connector("org.apache.coyote.http11.Http11Nio2Protocol");
-        else
-            connector = new Connector("org.apache.coyote.http11.Http11NioProtocol");
-
-        connector.setUseBodyEncodingForURI(true);
-        connector.setThrowOnFailure(true);
-        connector.setMaxParameterCount(serverConfig.getMaxParameterCount());
-        connector.setMaxPostSize(serverConfig.getMaxPostSize());
-
+        Connector connector = this.newConnector();
         AbstractHttp11Protocol<?> nioProtocol = (AbstractHttp11Protocol<?>) connector.getProtocolHandler();
         nioProtocol.setPort(Math.max(serverConfig.getPort(), 0));
 
@@ -197,6 +190,19 @@ public class TomcatServer extends Tomcat {
         nioProtocol.setMaxConnections(serverConfig.getMaxConnections());
         nioProtocol.setMinSpareThreads(serverConfig.getMinSpareThreads());
         nioProtocol.setKeepAliveTimeout(serverConfig.getKeepAliveTimeout());
+        return connector;
+    }
+
+    @NotNull
+    private Connector newConnector() {
+        Connector connector = "nio2".equalsIgnoreCase(serverConfig.getNioMode()) ?
+                new Connector("org.apache.coyote.http11.Http11Nio2Protocol") :
+                new Connector("org.apache.coyote.http11.Http11NioProtocol");
+
+        connector.setUseBodyEncodingForURI(true);
+        connector.setThrowOnFailure(true);
+        connector.setMaxParameterCount(serverConfig.getMaxParameterCount());
+        connector.setMaxPostSize(serverConfig.getMaxPostSize());
         return connector;
     }
 
@@ -335,8 +341,7 @@ public class TomcatServer extends Tomcat {
         } catch (LifecycleException ignored) {
         }
 
-        if (log.isDebugEnabled())
-            log.debug("Delete tomcat temp directory ....");
+        log.debug("Delete tomcat temp directory ....");
 
         try {
             if (StringUtils.isNotEmpty(serverConfig.getTomcatBaseDir()))
@@ -350,7 +355,8 @@ public class TomcatServer extends Tomcat {
         ctx.addLifecycleListener(new Tomcat.FixContextListener());
         ctx.addLifecycleListener(getContextListener(host));
 
-        Wrapper wrapper = Tomcat.addServlet(ctx, ServerContext.SERVLET_NAME, new DispatcherServlet(serverConfig.isAsyncSupported()));
+        Wrapper wrapper = Tomcat.addServlet(
+                ctx, AbstractServerContext.SERVLET_NAME, new DispatcherServlet(serverConfig.isAsyncSupported()));
 
         wrapper.addInitParameter("container", serverConfig.getContainerAware());
         if (StringUtils.isNotEmpty(serverConfig.getTemplateEngine()))
@@ -358,11 +364,11 @@ public class TomcatServer extends Tomcat {
 
         wrapper.addInitParameter("resource", serverConfig.getStaticSuffix());
         wrapper.addInitParameter("expires", serverConfig.getResourceExpires());
-        wrapper.setLoadOnStartup(1);
         wrapper.setAsyncSupported(serverConfig.isAsyncSupported());
+        wrapper.setLoadOnStartup(1);
 
         ctx.setSessionTimeout(serverConfig.getSessionTimeout());
-        ctx.addServletMappingDecoded(IOUtils.DIR_SEPARATOR, ServerContext.SERVLET_NAME);
+        ctx.addServletMappingDecoded(IOUtils.DIR_SEPARATOR, AbstractServerContext.SERVLET_NAME);
 
         if (StringUtils.isNotEmpty(serverConfig.getTldSkipPatterns()))
             System.setProperty("tomcat.util.scan.StandardJarScanFilter.jarsToSkip", serverConfig.getTldSkipPatterns());
@@ -417,12 +423,10 @@ public class TomcatServer extends Tomcat {
         environment.setPlaceholderPrefix(PlaceholderConfigurerSupport.DEFAULT_PLACEHOLDER_PREFIX);
         environment.setPlaceholderSuffix(PlaceholderConfigurerSupport.DEFAULT_PLACEHOLDER_SUFFIX);
 
-        ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
         MutablePropertySources propertySources = environment.getPropertySources();
-
         serverConfig.getResourceSet().forEach(res -> {
             try {
-                propertySources.addLast(new ResourcePropertySource(new ClassPathResource(res, contextLoader)));
+                propertySources.addFirst(new ResourcePropertySource(new ClassPathResource(res)));
             } catch (IOException e) {
                 throw new WebServerException(e.getMessage(), e);
             }
@@ -430,7 +434,7 @@ public class TomcatServer extends Tomcat {
 
         propertySources.forEach(res -> {
             if (res.getName().startsWith("class path resource"))
-                log.info("Loading resource: [{}]", StringUtils.substringBetween(res.getName(), "[", "]"));
+                log.info("Loading resource: [{}]", StringUtils.substringBetween(res.getName(), JsonUtils.BEGIN_ARRAY, JsonUtils.END_ARRAY));
         });
     }
 
@@ -458,6 +462,17 @@ public class TomcatServer extends Tomcat {
         errorPage.setLocation(location);
         errorPage.setCharset(StandardCharsets.UTF_8);
         return errorPage;
+    }
+
+    static void configureTrustedProxies(Pipeline pipeline, String trustedProxies) {
+        if (StringUtils.isBlank(trustedProxies))
+            return;
+
+        RemoteIpValve valve = new RemoteIpValve();
+        valve.setInternalProxies(null);
+        valve.setTrustedProxies(trustedProxies);
+        valve.setProtocolHeader(null);
+        pipeline.addValve(valve);
     }
 
 }

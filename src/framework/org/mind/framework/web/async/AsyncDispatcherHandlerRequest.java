@@ -1,6 +1,7 @@
 package org.mind.framework.web.async;
 
 import org.apache.logging.log4j.message.ParameterizedMessage;
+import org.mind.framework.exception.RequestBodyTooLargeException;
 import org.mind.framework.exception.ThrowProvider;
 import org.mind.framework.util.DateUtils;
 import org.mind.framework.util.HttpUtils;
@@ -10,6 +11,7 @@ import org.mind.framework.web.dispatcher.handler.DispatcherHandlerRequest;
 import org.mind.framework.web.dispatcher.handler.Execution;
 import org.mind.framework.web.interceptor.HandlerInterceptor;
 import org.slf4j.MDC;
+import org.springframework.http.HttpStatus;
 
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
@@ -85,15 +87,7 @@ public class AsyncDispatcherHandlerRequest extends DispatcherHandlerRequest {
                 asyncContext.tryComplete();
 
             } catch (Throwable ex) {
-                if (asyncContext.tryTimeout()) {
-                    Throwable root = ThrowProvider.unwrapCause(ex);
-                    boolean result =
-                            Objects.nonNull(getGloablException()) &&
-                                    getGloablException().handleFailure(asyncContext.getRequest(), asyncContext.getResponse(), root);
-
-                    if (!result)
-                        AsyncContextHelper.writeAndComplete(asyncContext, ViewResolver.response(500, root.getMessage()));
-                }
+                handleAsyncFailure(asyncContext, ex);
             } finally {
                 Action.removeActionContext();
 
@@ -115,5 +109,25 @@ public class AsyncDispatcherHandlerRequest extends DispatcherHandlerRequest {
             }
             return null;
         });
+    }
+
+    private void handleAsyncFailure(AsyncRequestContext context, Throwable failure) {
+        if (!context.tryTimeout())
+            return;
+
+        Throwable root = ThrowProvider.unwrapCause(failure);
+        if (root instanceof RequestBodyTooLargeException) {
+            AsyncContextHelper.writeAndComplete(
+                    context,
+                    ViewResolver.response(HttpStatus.PAYLOAD_TOO_LARGE));
+            return;
+        }
+
+        if (getGloablException() == null || !getGloablException().handleFailure(context.getRequest(), context.getResponse(), root)) {
+            AsyncContextHelper.writeAndComplete(
+                    context,
+                    ViewResolver.response(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, root.getMessage())
+            );
+        }
     }
 }
