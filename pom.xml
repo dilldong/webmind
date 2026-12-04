@@ -44,7 +44,6 @@
         <log4j2.version>2.26.1</log4j2.version>
         <jackson.version>2.22.4</jackson.version>
         <bcp.version>1.87</bcp.version>
-        <skipTests>true</skipTests>
     </properties>
 
     <build>
