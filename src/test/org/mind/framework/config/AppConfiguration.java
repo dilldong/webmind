@@ -168,6 +168,7 @@ public class AppConfiguration {
         taskScheduler.setThreadNamePrefix("task-schedule-");
         taskScheduler.setWaitForTasksToCompleteOnShutdown(true);
         taskScheduler.setAwaitTerminationSeconds(15);
+
         taskScheduler.initialize();
         return taskScheduler;
     }

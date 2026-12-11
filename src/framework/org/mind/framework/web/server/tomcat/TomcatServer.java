@@ -312,8 +312,8 @@ public class TomcatServer extends Tomcat {
                     threadPoolExecutor.getMaximumPoolSize(),
                     threadPoolExecutor.getActiveCount(),
                     threadPoolExecutor.getQueue().size());
-                    //threadPoolExecutor.getCompletedTaskCount()
-                    //threadPoolExecutor.getTaskCount()
+            //threadPoolExecutor.getCompletedTaskCount()
+            //threadPoolExecutor.getTaskCount()
             return;
         }
         log.info("Server Monitor: {}/{}", currentCount, maxConnections);
@@ -434,7 +434,8 @@ public class TomcatServer extends Tomcat {
 
         propertySources.forEach(res -> {
             if (res.getName().startsWith("class path resource"))
-                log.info("Loading resource: [{}]", StringUtils.substringBetween(res.getName(), JsonUtils.BEGIN_ARRAY, JsonUtils.END_ARRAY));
+                log.info("Loading resource: [{}]",
+                        StringUtils.substringBetween(res.getName(), JsonUtils.BEGIN_ARRAY, JsonUtils.END_ARRAY));
         });
     }
 
