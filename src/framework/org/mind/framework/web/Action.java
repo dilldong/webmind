@@ -18,8 +18,10 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Enumeration;
 import java.util.Objects;
 
@@ -147,6 +149,13 @@ public final class Action {
     }
 
     /**
+     * Whether the request is PATCH method?
+     */
+    public boolean isPatchMethod() {
+        return HttpUtils.isPatchMethod(getRequest());
+    }
+
+    /**
      * Get the byte[] content of the post request
      */
     public byte[] getPostBytes() throws IOException {
@@ -157,7 +166,11 @@ public final class Action {
      * Get the content of the post request
      */
     public String getPostString() throws IOException {
-        return HttpUtils.getPostString(getRequest(), true);
+        try {
+            return HttpUtils.getPostString(getRequest());
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
     }
 
     public String getJson() {
@@ -173,19 +186,15 @@ public final class Action {
     }
 
     public <V> V getJson(Type typeOf) {
-        String jsonString = getJson();
-        if (!JsonUtils.isJson(jsonString))
-            return null;
-
-        return JsonUtils.fromJson(jsonString, typeOf);
+        return JsonUtils.fromJson(getJson(), typeOf);
     }
 
     public JsonObject getJsonObject() {
-        return JsonUtils.fromJson(getJson(), JsonObject.class);
+        return getJson(JsonObject.class);
     }
 
     public JsonArray getJsonArray() {
-        return JsonUtils.fromJson(getJson(), JsonArray.class);
+        return getJson(JsonArray.class);
     }
 
     public String getString(String name) {
@@ -205,6 +214,19 @@ public final class Action {
 
         if(NumberUtils.isParsable(value))
             return new BigDecimal(value);
+
+        return defaultValue;
+    }
+
+    public BigInteger getBigInteger(String name){
+        return new BigInteger(getString(name));
+    }
+
+    public BigInteger getBigInteger(String name, BigInteger defaultValue){
+        String value = getString(name);
+
+        if(NumberUtils.isParsable(value))
+            return new BigInteger(value);
 
         return defaultValue;
     }

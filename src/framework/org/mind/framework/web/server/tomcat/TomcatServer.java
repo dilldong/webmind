@@ -7,6 +7,7 @@ import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleException;
 import org.apache.catalina.LifecycleListener;
 import org.apache.catalina.Manager;
+import org.apache.catalina.Pipeline;
 import org.apache.catalina.Valve;
 import org.apache.catalina.Wrapper;
 import org.apache.catalina.connector.Connector;
@@ -15,6 +16,7 @@ import org.apache.catalina.session.StandardManager;
 import org.apache.catalina.startup.ContextConfig;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.catalina.util.ServerInfo;
+import org.apache.catalina.valves.RemoteIpValve;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -77,6 +79,7 @@ public class TomcatServer extends Tomcat {
 
         Host host = super.getHost();
         host.setAutoDeploy(false);
+        configureTrustedProxies(getEngine().getPipeline(), serverConfig.getTrustedProxies());
     }
 
     @Override
@@ -455,6 +458,17 @@ public class TomcatServer extends Tomcat {
         errorPage.setLocation(location);
         errorPage.setCharset(StandardCharsets.UTF_8);
         return errorPage;
+    }
+
+    static void configureTrustedProxies(Pipeline pipeline, String trustedProxies) {
+        if (StringUtils.isBlank(trustedProxies))
+            return;
+
+        RemoteIpValve valve = new RemoteIpValve();
+        valve.setInternalProxies(null);
+        valve.setTrustedProxies(trustedProxies);
+        valve.setProtocolHeader(null);
+        pipeline.addValve(valve);
     }
 
 }
