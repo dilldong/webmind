@@ -80,7 +80,13 @@ public class WebServerConfig {
 
     private int compressionMinSize = 2048;
 
+    // 2MB
     private int maxPostSize = 2097152;
+
+    // 2MB
+    private int maxRequestBodySize = 2097152;
+
+    private String trustedProxies = StringUtils.EMPTY;
 
     private int maxParameterCount = 1000;
 
@@ -162,6 +168,11 @@ public class WebServerConfig {
             this.templateEngine = properties.getProperty("server.templateEngine", templateEngine);
 
             this.maxPostSize = Integer.parseInt(properties.getProperty("server.maxPostSize", String.valueOf(maxPostSize)));
+            this.maxRequestBodySize = Integer.parseInt(properties.getProperty("server.maxRequestBodySize", String.valueOf(maxRequestBodySize)));
+            if (maxRequestBodySize < 0)
+                throw new IllegalArgumentException("server.maxRequestBodySize must be a non-negative byte count");
+
+            this.trustedProxies = properties.getProperty("server.trustedProxies", trustedProxies).trim();
             this.maxParameterCount = Integer.parseInt(properties.getProperty("server.maxParameterCount", String.valueOf(maxParameterCount)));
 
             // OkHttpClient

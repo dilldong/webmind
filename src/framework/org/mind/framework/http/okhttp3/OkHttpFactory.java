@@ -45,7 +45,7 @@ import java.util.function.Consumer;
 
 /**
  * @author dp
- * @version 1.0
+ * @version 1.1
  * @date 2021-08-24
  */
 @Slf4j
@@ -344,7 +344,7 @@ public class OkHttpFactory {
                             log.info("Cancel OkHttpClient connections ....");
                             HTTP_CLIENT.dispatcher().cancelAll();
                         }
-                        case OUT -> CONTENT_LENGTH_LOCAL.remove();
+                        case OUT -> clearContentLength();
                     }
                 });
     }

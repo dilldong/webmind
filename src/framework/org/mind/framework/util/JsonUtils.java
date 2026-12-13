@@ -7,6 +7,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.Strictness;
 import com.google.gson.ToNumberStrategy;
 import com.google.gson.reflect.TypeToken;
 import org.apache.commons.lang3.StringUtils;
@@ -71,6 +72,7 @@ public class JsonUtils {
     private static class SingletonHolder {
         private static final Gson GSON_INSTANCE =
                 new GsonBuilder()
+                        .setStrictness(Strictness.STRICT)
                         .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeAdapter())
                         .registerTypeAdapter(Instant.class, new InstantTypeAdapter())
                         .setDateFormat(DateUtils.DATE_TIME_PATTERN) // Other time pattern
@@ -82,6 +84,7 @@ public class JsonUtils {
     private static class SingletonExposedHolder {
         private static final Gson GSON_INSTANCE =
                 new GsonBuilder()
+                        .setStrictness(Strictness.STRICT)
                         .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeAdapter())
                         .registerTypeAdapter(Instant.class, new InstantTypeAdapter())
                         .setDateFormat(DateUtils.DATE_TIME_PATTERN) // Other time pattern

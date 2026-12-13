@@ -76,10 +76,6 @@ public class TestSpringModule extends AbstractJUnit4SpringContextTests {
 
                 queueService.producer(()->{
                     System.out.println("task-1-1-1");
-
-                    queueService.producer(()->{
-                        System.out.println("task-1-1-1-1");
-                    });
                 });
             });
         });

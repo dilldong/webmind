@@ -3,6 +3,7 @@ package org.mind.framework;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Test;
 import org.mind.framework.helper.RedissonHelper;
 import org.mind.framework.security.Base62Utils;
@@ -143,7 +144,7 @@ public class TestModule {
     public void readBy() {
         String rootDirectory = "/Users/marcus/Desktop";
         try (Stream<Path> streams = Files.list(Paths.get(rootDirectory))) {
-            streams.filter(p -> StringUtils.endsWith(p.getFileName().toString(), ".json"))
+            streams.filter(p -> Strings.CS.endsWith(p.getFileName().toString(), ".json"))
                     .forEach(path -> {
                         String content = FileUtils.read(path, false, false);
                         System.out.println(path.getFileName().toString() + ": " + (content == null ? "null" : content.length()));

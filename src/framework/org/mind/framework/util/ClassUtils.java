@@ -1,6 +1,7 @@
 package org.mind.framework.util;
 
 import org.apache.commons.lang3.ArrayUtils;
+import org.mind.framework.exception.ThrowProvider;
 
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -57,7 +58,8 @@ public class ClassUtils {
             try {
                 return Class.forName(clazz);
             } catch (ClassNotFoundException e) {
-                throw new RuntimeException(e);
+                ThrowProvider.doThrow(e);
+                return null;
             }
         });
     }
