@@ -12,18 +12,18 @@ Add the following Maven dependency to your project's pom.xml
 <dependency>
     <groupId>io.github.dilldong</groupId>
     <artifactId>webmind-framework</artifactId>
-    <version>5.1.6</version>
+    <version>5.1.7</version>
 </dependency>
 ```
 ## Gradle
 ```text
-implementation 'io.github.dilldong:webmind-framework:5.1.6'
+implementation 'io.github.dilldong:webmind-framework:5.1.7'
 ```
 
 ## Required
 ```text
-Java 17+ > v5.1.6
-Java 8+  > v4.7.18
+Java 17+ > v5.1.7
+Java 8+  > v4.7.19
 ```
 
 ## Example
