@@ -43,8 +43,7 @@ public class RedissonDelayedQueueService {
     /**
      * define: empty consumer
      */
-    private static final Consumer<Object> NO_OP_CONSUMER = t -> {
-    };
+    private static final Consumer<Object> NO_OP_CONSUMER = t -> {};
 
     @Getter
     private final String delayQueueName;
@@ -507,7 +506,7 @@ public class RedissonDelayedQueueService {
             executor.shutdown();
 
             // 2. wait task completed
-            if (!executor.awaitTermination(awaitSeconds, java.util.concurrent.TimeUnit.SECONDS)) {
+            if (!executor.awaitTermination(awaitSeconds, TimeUnit.SECONDS)) {
                 // 3. forced shutdown
                 List<Runnable> droppedTasks = executor.shutdownNow();
 
@@ -515,7 +514,7 @@ public class RedissonDelayedQueueService {
                     log.warn("{} dropped {} tasks during forced shutdown", executorName, droppedTasks.size());
 
                 // 4. wait task again
-                if (!executor.awaitTermination(3L, java.util.concurrent.TimeUnit.SECONDS))
+                if (!executor.awaitTermination(3L, TimeUnit.SECONDS))
                     log.error("{} did not terminate after forced shutdown", executorName);
             }
         } catch (InterruptedException e) {

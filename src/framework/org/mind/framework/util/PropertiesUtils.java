@@ -19,7 +19,7 @@ import java.util.Properties;
  *
  * @author dp
  */
-public class PropertiesUtils {
+public final class PropertiesUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(PropertiesUtils.class);
 

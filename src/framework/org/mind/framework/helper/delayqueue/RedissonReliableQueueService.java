@@ -180,7 +180,7 @@ public class RedissonReliableQueueService {
 
         String taskId = null;
         try {
-            Duration delayDuration = Duration.of(delay, timeUnit.toChronoUnit());
+            Duration delayDuration = Duration.ofMillis(timeUnit.toMillis(delay));
 
             // 构建 MessageArgs，支持原生延迟投递
             MessageArgs<Object> msgArgs =
@@ -615,7 +615,7 @@ public class RedissonReliableQueueService {
             executor.shutdown();
 
             // 2. wait task completed
-            if (!executor.awaitTermination(awaitSeconds, java.util.concurrent.TimeUnit.SECONDS)) {
+            if (!executor.awaitTermination(awaitSeconds, TimeUnit.SECONDS)) {
                 // 3. forced shutdown
                 List<Runnable> droppedTasks = executor.shutdownNow();
 
