@@ -6,6 +6,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.mind.framework.exception.BaseException;
 import org.mind.framework.exception.RequestBodyTooLargeException;
+import org.mind.framework.exception.ThrowProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RequestMethod;
 
@@ -179,33 +180,48 @@ public class HttpUtils {
         return isPostMethod(request) && org.apache.commons.lang3.Strings.CI.startsWith(request.getContentType(), "multipart/");
     }
 
-    public static String encodeURIComponent(String value) throws UnsupportedEncodingException {
+    public static String encodeURIComponent(String value) {
         if (StringUtils.isEmpty(value))
             return value;
 
         // 在JS中，encodeURIComponent会保留一些特定字符
-        String encode = URLEncoder.encode(value, StandardCharsets.UTF_8.name());
-        return StringUtils.replaceEach(encode,
-                new String[]{"+", "%27", "%7E", "%28", "%29", "%21"},
-                new String[]{"%20", "'", "~", "(", ")", "!"});
+        try {
+            String encode = URLEncoder.encode(value, StandardCharsets.UTF_8.name());
+            return StringUtils.replaceEach(encode,
+                    new String[]{"+", "%27", "%7E", "%28", "%29", "%21"},
+                    new String[]{"%20", "'", "~", "(", ")", "!"});
+        } catch (UnsupportedEncodingException e) {
+            ThrowProvider.doThrow(e);
+            return null;
+        }
     }
 
-    public static String encodeURI(String value) throws UnsupportedEncodingException {
+    public static String encodeURI(String value) {
         if (StringUtils.isEmpty(value))
             return value;
 
         // 在JS中，encodeURI会保留一些特定字符
-        String encode = URLEncoder.encode(value, StandardCharsets.UTF_8.name());
-        return StringUtils.replaceEach(encode,
-                new String[]{"%23", "%3F"},
-                new String[]{"#", "?"});
+        try {
+            String encode = URLEncoder.encode(value, StandardCharsets.UTF_8.name());
+            return StringUtils.replaceEach(encode,
+                    new String[]{"%23", "%3F"},
+                    new String[]{"#", "?"});
+        } catch (UnsupportedEncodingException e) {
+            ThrowProvider.doThrow(e);
+            return null;
+        }
     }
 
-    public static String decodeURI(String value) throws UnsupportedEncodingException {
+    public static String decodeURI(String value) {
         if (StringUtils.isEmpty(value))
             return value;
 
-        return URLDecoder.decode(value, StandardCharsets.UTF_8.name());
+        try {
+            return URLDecoder.decode(value, StandardCharsets.UTF_8.name());
+        } catch (UnsupportedEncodingException e) {
+            ThrowProvider.doThrow(e);
+            return null;
+        }
     }
 
     /**

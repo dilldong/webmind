@@ -7,7 +7,6 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
-import org.mind.framework.exception.ThrowProvider;
 import org.mind.framework.util.HttpUtils;
 import org.mind.framework.util.JsonUtils;
 import org.springframework.util.MultiValueMap;
@@ -20,7 +19,6 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -64,30 +62,15 @@ public final class Action {
     }
 
     public String encodeURIComponent(String value) {
-        try {
-            return HttpUtils.encodeURIComponent(value);
-        } catch (UnsupportedEncodingException e) {
-            ThrowProvider.doThrow(e);
-            return null;
-        }
+        return HttpUtils.encodeURIComponent(value);
     }
 
     public String encodeURI(String value) {
-        try {
-            return HttpUtils.encodeURI(value);
-        } catch (UnsupportedEncodingException e) {
-            ThrowProvider.doThrow(e);
-            return null;
-        }
+        return HttpUtils.encodeURI(value);
     }
 
     public String decodeURI(String value) {
-        try {
-            return HttpUtils.decodeURI(value);
-        } catch (UnsupportedEncodingException e) {
-            ThrowProvider.doThrow(e);
-            return null;
-        }
+        return HttpUtils.decodeURI(value);
     }
 
     public MultipartFile getFirstFile(String... keys) {
