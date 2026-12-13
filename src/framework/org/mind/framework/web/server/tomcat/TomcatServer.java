@@ -167,9 +167,6 @@ public class TomcatServer extends Tomcat {
         // support Http2
         if (serverConfig.isHttp2Enabled()) {
             Http2Protocol h2c = new Http2Protocol();
-            h2c.setCompression(serverConfig.getCompression());
-            h2c.setCompressionMinSize(serverConfig.getCompressionMinSize());
-            h2c.setCompressibleMimeType(serverConfig.getCompressibleMimeType());
             nioProtocol.addUpgradeProtocol(h2c);
 
             // config SSL, As: TomcatServletWebServerFactory

@@ -7,6 +7,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
+import org.mind.framework.exception.ThrowProvider;
 import org.mind.framework.util.HttpUtils;
 import org.mind.framework.util.JsonUtils;
 import org.springframework.util.MultiValueMap;
@@ -62,16 +63,31 @@ public final class Action {
         return request;
     }
 
-    public String encodeURIComponent(String value) throws UnsupportedEncodingException {
-        return HttpUtils.encodeURIComponent(value);
+    public String encodeURIComponent(String value) {
+        try {
+            return HttpUtils.encodeURIComponent(value);
+        } catch (UnsupportedEncodingException e) {
+            ThrowProvider.doThrow(e);
+            return null;
+        }
     }
 
     public String encodeURI(String value) {
-        return HttpUtils.encodeURI(value);
+        try {
+            return HttpUtils.encodeURI(value);
+        } catch (UnsupportedEncodingException e) {
+            ThrowProvider.doThrow(e);
+            return null;
+        }
     }
 
     public String decodeURI(String value) {
-        return HttpUtils.decodeURI(value);
+        try {
+            return HttpUtils.decodeURI(value);
+        } catch (UnsupportedEncodingException e) {
+            ThrowProvider.doThrow(e);
+            return null;
+        }
     }
 
     public MultipartFile getFirstFile(String... keys) {

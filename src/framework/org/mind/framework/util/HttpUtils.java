@@ -4,9 +4,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.bouncycastle.util.Strings;
-import org.bouncycastle.util.encoders.DecoderException;
-import org.bouncycastle.util.encoders.Hex;
 import org.mind.framework.exception.BaseException;
 import org.mind.framework.exception.RequestBodyTooLargeException;
 import org.springframework.http.HttpHeaders;
@@ -16,6 +13,7 @@ import javax.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.UnsupportedEncodingException;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
@@ -192,72 +190,22 @@ public class HttpUtils {
                 new String[]{"%20", "'", "~", "(", ")", "!"});
     }
 
-    public static String encodeURI(String value) {
+    public static String encodeURI(String value) throws UnsupportedEncodingException {
         if (StringUtils.isEmpty(value))
             return value;
 
         // 在JS中，encodeURI会保留一些特定字符
-        String encode = org.apache.catalina.util.URLEncoder.DEFAULT.encode(value, StandardCharsets.UTF_8);
+        String encode = URLEncoder.encode(value, StandardCharsets.UTF_8.name());
         return StringUtils.replaceEach(encode,
                 new String[]{"%23", "%3F"},
                 new String[]{"#", "?"});
     }
 
-    /** Decodes percent escapes in a complete URI with the same reserved characters as JavaScript decodeURI. */
-    public static String decodeURI(String value) {
-        if (value == null || value.indexOf('%') < 0)
+    public static String decodeURI(String value) throws UnsupportedEncodingException {
+        if (StringUtils.isEmpty(value))
             return value;
 
-        StringBuilder decoded = new StringBuilder(value.length());
-        int start = 0;
-        int escape = value.indexOf('%');
-
-        while (escape >= 0) {
-            decoded.append(value, start, escape);
-            start = appendUriEscape(value, escape, decoded);
-            escape = value.indexOf('%', start);
-        }
-
-        return decoded.append(value, start, value.length()).toString();
-    }
-
-    private static int appendUriEscape(String value, int offset, StringBuilder decoded) {
-        int firstByte = escapedByte(value, offset);
-        int next = offset + 3;
-
-        if (URI_RESERVED_CHARACTERS.indexOf(firstByte) >= 0) {
-            decoded.append(value, offset, next);
-            return next;
-        }
-
-        if (firstByte < 0x80) {
-            decoded.append((char) firstByte);
-            return next;
-        }
-
-        int byteCount = firstByte < 0xe0 ? 2 : firstByte < 0xf0 ? 3 : 4;
-        byte[] utf8 = new byte[byteCount];
-        utf8[0] = (byte) firstByte;
-
-        for (int i = 1; i < utf8.length; i++) {
-            utf8[i] = (byte) escapedByte(value, next);
-            next += 3;
-        }
-
-        decoded.append(Strings.fromUTF8ByteArray(utf8));
-        return next;
-    }
-
-    private static int escapedByte(String value, int offset) {
-        if (offset > value.length() - 3 || value.charAt(offset) != '%')
-            throw new IllegalArgumentException("Incomplete URI escape at index " + offset);
-
-        try {
-            byte decoded = Hex.decodeStrict(value, offset + 1, 2)[0];
-            return Byte.toUnsignedInt(decoded);
-        } catch (DecoderException e) {
-            throw new IllegalArgumentException("Invalid URI escape at index " + offset, e);
-        }
+        return URLDecoder.decode(value, StandardCharsets.UTF_8.name());
     }
 
     /**

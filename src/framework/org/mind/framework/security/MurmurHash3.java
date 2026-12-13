@@ -1,5 +1,8 @@
 package org.mind.framework.security;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -153,24 +156,13 @@ public final class MurmurHash3 {
     /**
      * 128位哈希值的封装类
      */
+    @Getter
+    @AllArgsConstructor
     public static class HashCode128 {
-        private final long h1;
-        private final long h2;
-
-        public HashCode128(long h1, long h2) {
-            this.h1 = h1;
-            this.h2 = h2;
-        }
-
         // 获取第一个64位
-        public long getH1() {
-            return h1;
-        }
-
+        private final long h1;
         // 获取第二个64位
-        public long getH2() {
-            return h2;
-        }
+        private final long h2;
 
         /**
          * 转换为字节数组（16字节）

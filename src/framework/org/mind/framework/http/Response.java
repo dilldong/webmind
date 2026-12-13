@@ -14,6 +14,9 @@ import org.mind.framework.web.Action;
 import javax.servlet.http.HttpServletResponse;
 import java.util.Objects;
 
+/**
+ * @author marcus
+ */
 @Getter
 @NoArgsConstructor
 public class Response<T> {
@@ -61,7 +64,7 @@ public class Response<T> {
     /**
      * Set response-code follow code
      */
-    public Response<T> followHttpStatus(){
+    public Response<T> followHttpStatus() {
         Action.getActionContext().getResponse().setStatus(code);
         return this;
     }
@@ -86,11 +89,11 @@ public class Response<T> {
         if (StringUtils.isEmpty(status))
             this.status = isSuccessful() ? SUCCESS : FAILED;
 
-        return
-                JsonUtils.toJson(
-                        this,
-                        new TypeToken<Response<T>>(){}.getType(),
-                        ofExpose);
+        Class<?> clazz = Objects.isNull(result)? String.class : result.getClass();
+        return JsonUtils.toJson(
+                this,
+                TypeToken.getParameterized(Response.class, clazz).getType(),
+                ofExpose);
     }
 
     @Override
@@ -136,8 +139,10 @@ public class Response<T> {
         if (StringUtils.isEmpty(status))
             this.status = isSuccessful() ? SUCCESS : FAILED;
 
-        return JsonUtils.toJson(this,
-                new TypeToken<Response<T>>(){}.getType(),
+        Class<?> clazz = Objects.isNull(result)? String.class : result.getClass();
+        return JsonUtils.toJson(
+                this,
+                TypeToken.getParameterized(Response.class, clazz).getType(),
                 ofExpose,
                 isShowField,
                 fieldName);

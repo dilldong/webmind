@@ -15,8 +15,8 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * 根据任务负载动态调整线程池参数
  *
- * @version 1.0
  * @author Marcus
+ * @version 1.0
  * @date 2025/5/26
  */
 @Slf4j
@@ -83,14 +83,16 @@ public class DynamicThreadPoolExecutor extends ThreadPoolExecutor {
         super.execute(ThreadContextPropagator.wrap(command));
     }
 
+    @NotNull
     @Override
     public Future<?> submit(@NotNull Runnable task) {
         return super.submit(ThreadContextPropagator.wrap(task));
     }
 
+    @NotNull
     @Override
-    public <T> Future<T> submit(@NotNull Callable<T> callable) {
-        return super.submit(ThreadContextPropagator.wrapCallable(callable));
+    public <T> Future<T> submit(@NotNull Callable<T> task) {
+        return super.submit(ThreadContextPropagator.wrapCallable(task));
     }
 
     /**
@@ -171,11 +173,9 @@ public class DynamicThreadPoolExecutor extends ThreadPoolExecutor {
         if (interval > 0)
             TimeUnit.SECONDS.sleep(interval);
 
-        log.info(
-                String.format("Dynamic ThreadPool - Core: %d, Max: %d, Active: %d, Size: %d, Completed: %d, Total: %d",
-                        getCorePoolSize(), getMaximumPoolSize(), getActiveCount(),
-                        getQueue().size(), getCompletedTaskCount(), getTaskCount()
-                )
+        log.info("Dynamic ThreadPool - Core: {}, Max: {}, Active: {}, Size: {}, Completed: {}, Total: {}",
+                getCorePoolSize(), getMaximumPoolSize(), getActiveCount(),
+                getQueue().size(), getCompletedTaskCount(), getTaskCount()
         );
     }
 }

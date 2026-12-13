@@ -311,7 +311,7 @@ public class OkHttpFactory {
             bytes = responseBody.bytes();
 
         // Set return content length
-        CONTENT_LENGTH_LOCAL.remove();
+        clearContentLength();
         CONTENT_LENGTH_LOCAL.set(bytes.length);
 
         return new ByteArrayInputStream(bytes);
@@ -344,7 +344,7 @@ public class OkHttpFactory {
                         log.info("Cancel OkHttpClient connections ....");
                         HTTP_CLIENT.dispatcher().cancelAll();
                     } else if (signal == ShutDownSignalStatus.OUT)
-                        CONTENT_LENGTH_LOCAL.remove();
+                        clearContentLength();
                 });
     }
 

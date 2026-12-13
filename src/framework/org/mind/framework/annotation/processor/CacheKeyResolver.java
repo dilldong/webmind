@@ -108,6 +108,7 @@ public class CacheKeyResolver {
                     .collect(Collectors.joining(delimiter));
         }
 
+        // Object type array
         return Stream.of((Object[]) obj).map(v -> {
             if (v instanceof CacheinFace)
                 return String.valueOf(((CacheinFace<?>) v).getValue());

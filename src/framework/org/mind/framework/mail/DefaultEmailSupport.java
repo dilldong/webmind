@@ -36,8 +36,7 @@ public class DefaultEmailSupport extends MailAbstract {
 
         switch (mailType) {
             case HTML:
-                if (logger.isDebugEnabled())
-                    logger.debug("Loading email template...");
+                logger.debug("Loading email template...");
 
                 if (Objects.isNull(this.velocityEngine)) {
                     this.velocityEngine = ContextSupport.getBean("velocityEngine");
@@ -52,15 +51,11 @@ public class DefaultEmailSupport extends MailAbstract {
                                 defaultCharset,
                                 (Map<String, Object>) this.getModel());
             case TEXT:
-                if (logger.isDebugEnabled())
-                    logger.debug("Loading email text planning...");
-
+                logger.debug("Loading email text planning...");
                 return (String) this.getModel();
             default:
-                break;
+                return StringUtils.EMPTY;
         }
-
-        return StringUtils.EMPTY;
     }
 
     @Override

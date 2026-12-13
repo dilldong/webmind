@@ -15,7 +15,6 @@ import java.util.function.UnaryOperator;
  * @version 1.1
  */
 public final class RandomCodeUtil {
-
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
     private RandomCodeUtil() {
@@ -73,7 +72,7 @@ public final class RandomCodeUtil {
     }
 
     /**
-     * 基于位移运算的随机数生成, 相比@randomString()方法，效率更高，但熵值碰撞几率不如@randomString()
+     * 基于位移的随机数生成，效率更高，但不如@randomString()方法的熵值碰撞率
      * @param byteSize
      * @return
      */
@@ -89,6 +88,7 @@ public final class RandomCodeUtil {
         }
         return new String(hexChars);
     }
+
 
     public static int getRandomNums(int min, int max) {
         return (int) Math.floor(Math.random() * (max - min) + min);
