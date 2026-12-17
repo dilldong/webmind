@@ -284,6 +284,7 @@
             <groupId>org.springframework</groupId>
             <artifactId>spring-orm</artifactId>
             <version>${spring.version}</version>
+            <scope>provided</scope>
             <exclusions>
                 <exclusion>
                     <groupId>commons-logging</groupId>
@@ -291,7 +292,6 @@
                 </exclusion>
             </exclusions>
         </dependency>
-
 
         <!--Okhttp3 retrofit2-->
         <dependency>
