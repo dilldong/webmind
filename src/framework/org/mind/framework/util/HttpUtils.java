@@ -7,6 +7,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.mind.framework.exception.BaseException;
 import org.mind.framework.exception.RequestBodyTooLargeException;
 import org.mind.framework.exception.ThrowProvider;
+import org.mind.framework.web.Action;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RequestMethod;
 
@@ -108,6 +109,10 @@ public class HttpUtils {
         return url;
     }
 
+    public static String getRequestIP(Action action, boolean... forAttr) {
+        return getRequestIP(action.getRequest(), forAttr);
+    }
+
     /**
      * Return the client's actual request address.
      */
@@ -145,6 +150,10 @@ public class HttpUtils {
 
         request.setAttribute(REQUEST_IP, ip);
         return ip;
+    }
+
+    public static String getRequestCountryCode(Action action, boolean... forAttr) {
+        return getRequestCountryCode(action.getRequest(), forAttr);
     }
 
     public static String getRequestCountryCode(HttpServletRequest request, boolean... forAttr) {
