@@ -24,11 +24,11 @@ import java.util.regex.Pattern;
  */
 public class HttpUtils {
     private static final Pattern SESSION_ID_PARAMETER = Pattern.compile(";jsessionid=[^/;]*");
-    private static final String URI_RESERVED_CHARACTERS = ";/?:@&=+$,#";
-    private static final String REQUEST_URI = "web_request_uri";
-    private static final String REQUEST_URL = "web_request_url";
-    private static final String SERVER_URL = "web_request_server";
-    private static final String REQUEST_IP = "web_request_ip";
+    private static final String REQUEST_URI = "webmind_request_uri";
+    private static final String REQUEST_URL = "webmind_request_url";
+    private static final String SERVER_URL = "webmind_request_server";
+    private static final String REQUEST_IP = "webmind_request_ip";
+    private static final String REQUEST_COUNTRY_CODE = "webmind_request_country_code";
 
     public static final String GZIP = "gzip";
     public static final String MIME_JAVASCRIPT = "application/x-javascript";
@@ -38,6 +38,7 @@ public class HttpUtils {
         request.removeAttribute(REQUEST_URL);
         request.removeAttribute(SERVER_URL);
         request.removeAttribute(REQUEST_IP);
+        request.removeAttribute(REQUEST_COUNTRY_CODE);
         request.removeAttribute(BaseException.EXCEPTION_REQUEST);
         request.removeAttribute(BaseException.SYS_EXCEPTION);
         RequestBody.clear(request);
@@ -106,7 +107,7 @@ public class HttpUtils {
     }
 
     /**
-     * Returns the client address resolved by the servlet container.
+     * Return the client's actual request address.
      */
     public static String getRequestIP(HttpServletRequest request, boolean... forAttr) {
         if (useCachedAttributes(forAttr)) {
@@ -115,9 +116,46 @@ public class HttpUtils {
                 return ip;
         }
 
-        String ip = request.getRemoteAddr();
+        // for cloudflare header
+        String ip = request.getHeader("CF-Connecting-IP");
+        if (StringUtils.isNotEmpty(ip)){
+            request.setAttribute(REQUEST_IP, ip);
+            return ip;
+        }
+
+        // for cloudflare header
+        ip = request.getHeader("True-Client-IP");
+        if (StringUtils.isNotEmpty(ip)){
+            request.setAttribute(REQUEST_IP, ip);
+            return ip;
+        }
+
+        ip = request.getHeader("X-Forwarded-For");
+        if (StringUtils.isNotEmpty(ip)) {
+            ip = getRemoteIpFromForward(ip);
+            request.setAttribute(REQUEST_IP, ip);
+            return ip;
+        }
+
+        ip = request.getHeader("X-Real-IP");
+        if (StringUtils.isEmpty(ip))
+            ip = request.getRemoteAddr();
+
         request.setAttribute(REQUEST_IP, ip);
         return ip;
+    }
+
+    public static String getRequestCountryCode(HttpServletRequest request, boolean... forAttr) {
+        if (useCachedAttributes(forAttr)) {
+            String countryCode = (String) request.getAttribute(REQUEST_COUNTRY_CODE);
+            if (StringUtils.isNotEmpty(countryCode))
+                return countryCode;
+        }
+
+        // for cloudflare header
+        String countryCode = request.getHeader("CF-IPCountry");
+        request.setAttribute(REQUEST_COUNTRY_CODE, countryCode);
+        return countryCode;
     }
 
     private static boolean useCachedAttributes(boolean[] forAttr) {
@@ -242,4 +280,18 @@ public class HttpUtils {
         return RequestMethod.PATCH.name().equalsIgnoreCase(request.getMethod());
     }
 
+    /**
+     * 从 HTTP Header 中截取客户端连接 IP 地址。如果经过多次反向代理，
+     * 在请求头中获得的是以“,&lt;SP&gt;”分隔 IP 地址链，第一段为客户端 IP 地址。
+     *
+     * @return 客户端源 IP 地址
+     */
+    private static String getRemoteIpFromForward(String xforwardIp) {
+        //从 HTTP 请求头中获取转发过来的 IP 地址链
+        int commaOffset = xforwardIp.indexOf(',');
+        if (commaOffset < 0)
+            return xforwardIp;
+
+        return xforwardIp.substring(0, commaOffset);
+    }
 }
