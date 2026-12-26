@@ -29,6 +29,7 @@ public interface HandlerResult {
     String REQUEST_URL = "URL";
     String REQUEST_METHOD = "Method";
     String REQUEST_IP = "Request IP";
+    String REQUEST_COUNTRY_CODE = "Country Code";
     String CHECK_MULTIPART = "check_multipart_request";
 
     String JSON_METHOD = "Json Method";
@@ -58,6 +59,7 @@ public interface HandlerResult {
 
         jsonObject.addProperty(REQUEST_METHOD, request.getMethod());
         jsonObject.addProperty(REQUEST_IP, HttpUtils.getRequestIP(request, true));
+        jsonObject.addProperty(REQUEST_COUNTRY_CODE, HttpUtils.getRequestCountryCode(request, true));
 
         String contentType = request.getContentType();
         if (StringUtils.isNotEmpty(contentType) && contentType.startsWith(MediaType.APPLICATION_JSON_VALUE)) {
